@@ -1,0 +1,28 @@
+name: ao-enterprise-operations
+
+services:
+  postgres:
+    image: postgres:16-alpine
+
+    environment:
+      POSTGRES_DB: ${AO_DB_NAME:-enterprise_operations}
+      POSTGRES_USER: ${AO_DB_USER:-ao_app}
+      POSTGRES_PASSWORD: ${AO_DB_PASSWORD:?Database password is required}
+
+    ports:
+      - "127.0.0.1:${AO_DB_PORT:-55432}:5432"
+
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - pg_isready -U "$${POSTGRES_USER}" -d "$${POSTGRES_DB}"
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
+volumes:
+  postgres_data:
