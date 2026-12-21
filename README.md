@@ -1,132 +1,155 @@
 # Autonomous AI Enterprise Operations
 
-An event-driven AI engineering platform for enterprise infrastructure monitoring, incident investigation, root cause analysis and controlled remediation.
+An event-driven enterprise operations platform designed to detect incidents, investigate infrastructure problems, retrieve operational knowledge and coordinate AI-assisted incident resolution.
 
-## Project Overview
+The project combines software engineering, enterprise infrastructure, artificial intelligence and operational reliability.
 
-Enterprise operations teams receive alerts from infrastructure, applications, databases and distributed systems. Investigating these incidents often requires engineers to review multiple systems, examine logs, correlate events and manually determine appropriate remediation actions.
+Developed by Temitope Komolafe.
 
-This project aims to automate parts of that process using AI agents, infrastructure diagnostic tools, event-driven architecture and human approval workflows.
+## Project Objective
 
-The platform is designed to assist engineers while maintaining control, traceability and accountability over operational decisions.
+Enterprise support teams often investigate incidents manually across monitoring systems, application logs, databases and technical documentation.
 
-## Project Objectives
+This platform aims to bring these capabilities together through automated incident management, intelligent investigation, evidence-based recommendations and controlled remediation.
 
-- Receive and normalize infrastructure alerts.
-- Investigate incidents across enterprise systems.
-- Correlate logs, metrics and infrastructure events.
-- Use AI agents to generate structured investigation plans.
-- Integrate diagnostic tools through Model Context Protocol (MCP).
-- Retrieve relevant operational knowledge and runbooks.
-- Identify potential root causes.
-- Recommend evidence-based remediation actions.
-- Require human approval before sensitive infrastructure changes.
-- Record investigations, decisions and remediation outcomes.
+Human approval will be required for sensitive remediation operations.
 
-## Planned Architecture
+## Architecture
 
 ```mermaid
 flowchart TD
-    A[Enterprise Systems] --> B[Monitoring and Alerting]
-    B --> C[Event Ingestion API]
-    C --> D[Incident Management]
-    D --> E[AI Agent Orchestration]
-    E --> F[MCP Diagnostic Tools]
-    F --> G[Infrastructure Investigation]
-    G --> H[Root Cause Analysis]
-    H --> I[Recommended Remediation]
-    I --> J{Human Approval}
-    J -->|Approved| K[Controlled Remediation]
-    J -->|Rejected| L[Manual Investigation]
-    K --> M[Verification and Reporting]
-    M --> N[Audit and Observability]
+    A[Monitoring and Enterprise Events] --> B[RabbitMQ Event Processing]
+    B --> C[FastAPI Backend]
+    U[User and Frontend] --> C
+    C --> D[Incident Management Service]
+    D --> E[SQLAlchemy Repository]
+    E --> F[(PostgreSQL)]
+    D --> G[AI Investigation Agents]
+    G --> H[Diagnostic Tools]
+    G --> I[RAG Knowledge Retrieval]
+    I --> J[(Vector Database)]
+    G --> K[Evidence and Recommendations]
+    K --> L[Human Approval]
+    L --> M[Controlled Remediation]
+    M --> D
 ```
+
+This diagram represents the intended final architecture. Components are implemented progressively according to the development roadmap.
 
 ## Technology Stack
 
-### Currently Implemented
-
 | Technology | Purpose |
 |---|---|
-| Python 3.12 | Backend application development |
-| FastAPI | REST API development |
-| Uvicorn | ASGI application server |
-| Pydantic Settings | Environment-based configuration |
-| uv | Dependency and environment management |
-| pytest | Automated testing |
-| Ruff | Code formatting and quality checks |
-| Git and GitHub | Version control |
+| Python | Backend development and automation |
+| FastAPI | REST API implementation |
+| Pydantic | Data validation and configuration |
+| PostgreSQL | Persistent incident storage |
+| SQLAlchemy | Database interaction and repository implementation |
+| Psycopg | PostgreSQL connectivity |
+| Alembic | Database schema migrations |
+| Docker Compose | Local infrastructure orchestration |
+| Pytest | Automated testing |
+| Ruff | Python formatting and code quality |
+| uv | Python environment and dependency management |
 
-### Planned Technologies
+Planned integrations include RabbitMQ, diagnostic tools, large language models, Retrieval-Augmented Generation, LangGraph, Model Context Protocol, an operational frontend and observability systems.
 
-| Technology | Purpose |
-|---|---|
-| PostgreSQL | Incident and operational data storage |
-| RabbitMQ | Event processing and asynchronous messaging |
-| LangGraph | AI agent orchestration |
-| MCP | Controlled infrastructure tool integration |
-| Qdrant | Operational knowledge retrieval |
-| Prometheus | Infrastructure monitoring |
-| Grafana | Operational visualization |
-| Docker | Application containerization |
-| Kubernetes | Container orchestration |
-| GitHub Actions | Continuous integration and deployment |
+## Implemented Features
 
-The planned technology stack may evolve as implementation progresses.
+### Project Foundation
 
-## Repository Structure
+- Python 3.12 development environment.
+- FastAPI application factory.
+- Environment-based configuration.
+- Health endpoint.
+- Environment-specific API documentation.
+- Automated testing and code quality validation.
 
-```text
-Autonomous-AI-Enterprise-Operations/
-├── backend/
-│   ├── app/
-│   │   ├── api/
-│   │   │   └── routes/
-│   │   ├── core/
-│   │   ├── schemas/
-│   │   ├── services/
-│   │   └── main.py
-│   └── tests/
-├── docs/
-├── .env.example
-├── .gitignore
-├── .python-version
-├── pyproject.toml
-├── uv.lock
-└── README.md
+### Incident Management
+
+- PostgreSQL database with persistent storage.
+- Alembic database migrations.
+- UUID-based incident identification.
+- Incident severity and lifecycle validation.
+- Repository and service architecture.
+- REST API endpoints.
+- Filtering and pagination.
+- Automatic resolution timestamps.
+- Transaction rollback and concurrent update protection.
+- Sanitized database error responses.
+
+## Incident Lifecycle
+
+```mermaid
+flowchart LR
+    A[Open] --> B[Acknowledged]
+    B --> C[Investigating]
+    C --> D[Mitigated]
+    C --> E[Resolved]
+    D --> E
+    D --> C
+    E --> F[Closed]
 ```
 
-## Getting Started
+Incident status transitions are validated through the business logic layer. Invalid transitions are rejected.
 
-### Prerequisites
+Repeating the current status does not unnecessarily modify the incident.
+
+## API Endpoints
+
+| Method | Endpoint | Purpose |
+|---|---|---|
+| GET | `/health` | Application liveness |
+| POST | `/api/v1/incidents` | Create an incident |
+| GET | `/api/v1/incidents` | List and filter incidents |
+| GET | `/api/v1/incidents/{id}` | Retrieve an incident |
+| PATCH | `/api/v1/incidents/{id}/status` | Update incident status |
+
+See the [Incident Management Guide](docs/incident-management.md) for API examples and database testing instructions.
+
+## Running Locally
+
+### Requirements
 
 - Python 3.12
 - uv
+- Docker
+- Docker Compose
 - Git
 
-### Clone the Repository
-
-```bash
-git clone https://github.com/komolafetemitope14/Autonomous-AI-Enterprise-Operations.git
-
-cd Autonomous-AI-Enterprise-Operations
-```
-
-### Install Dependencies
+### Install dependencies
 
 ```bash
 uv sync --locked
 ```
 
-### Configure the Environment
+### Configure the environment
+
+For a new installation:
 
 ```bash
 cp .env.example .env
+chmod 600 .env
+vi .env
 ```
 
-The application uses environment variables for configuration. Local environment files must not be committed to version control.
+Configure the database password and other settings using the environment variable names in `.env.example`.
 
-### Start the Backend
+Do not overwrite an existing `.env` file or commit credentials.
+
+### Start PostgreSQL
+
+```bash
+docker compose up -d --wait postgres
+```
+
+### Apply database migrations
+
+```bash
+uv run --locked alembic upgrade head
+```
+
+### Start the backend
 
 ```bash
 uv run --locked uvicorn backend.app.main:app \
@@ -134,97 +157,65 @@ uv run --locked uvicorn backend.app.main:app \
     --port 8010
 ```
 
-### Available Endpoints
+- Health: http://127.0.0.1:8010/health
+- Swagger API documentation: http://127.0.0.1:8010/docs
+- ReDoc: http://127.0.0.1:8010/redoc
 
-| Endpoint | Description |
-|---|---|
-| /health | Application liveness check |
-| /docs | Interactive API documentation |
-| /redoc | Alternative API documentation |
-| /openapi.json | OpenAPI specification |
+## Testing
 
-API documentation is disabled when the application environment is configured for production.
-
-### Health Check
-
-```bash
-curl http://127.0.0.1:8010/health
-```
-
-Expected response:
-
-```json
-{
-    "status": "healthy"
-}
-```
-
-## Testing and Code Quality
-
-Run automated tests:
+Run the standard automated tests:
 
 ```bash
 uv run --locked python -m pytest backend/tests -v
 ```
 
-Check code quality:
+Run the isolated PostgreSQL integration tests:
 
 ```bash
-uv run --locked ruff check backend
+bash scripts/test-postgresql.sh
 ```
 
-Verify formatting:
+### Validation Results
 
-```bash
-uv run --locked ruff format --check backend
-```
+| Test category | Passed |
+|---|---:|
+| Application foundation | 5 |
+| Database configuration and sessions | 7 |
+| Incident database model | 5 |
+| Incident schemas | 19 |
+| Incident repository and service | 17 |
+| Incident REST API | 21 |
+| PostgreSQL integration | 6 |
+| Total | 80 |
 
-Check dependency compatibility:
-
-```bash
-uv pip check
-```
+All 80 tests were successfully verified across standard and PostgreSQL integration test runs.
 
 ## Development Roadmap
 
-- [x] Phase 1: Project and backend foundation
-- [ ] Phase 2: Database and incident management
-- [ ] Phase 3: Event ingestion and asynchronous processing
-- [ ] Phase 4: Infrastructure monitoring and diagnostics
-- [ ] Phase 5: AI reasoning and operational knowledge retrieval
-- [ ] Phase 6: Agent orchestration and MCP integration
-- [ ] Phase 7: Human approval and controlled remediation
-- [ ] Phase 8: Frontend operations dashboard
-- [ ] Phase 9: Security, AI evaluation and observability
-- [ ] Phase 10: Containerization, CI/CD and deployment
+| Phase | Scope | Status |
+|---|---|---|
+| 1 | Project foundation | Completed |
+| 2 | Database and incident management | Implementation and testing completed |
+| 3 | RabbitMQ and event-driven architecture | Planned |
+| 4 | Infrastructure diagnostics and operational tools | Planned |
+| 5 | AI investigation and RAG | Planned |
+| 6 | LangGraph and MCP integration | Planned |
+| 7 | Human approval and controlled remediation | Planned |
+| 8 | Frontend operations workspace | Planned |
+| 9 | Security, evaluation and observability | Planned |
+| 10 | Container deployment, CI/CD and release | Planned |
 
-## Security Principles
+## Current Limitations
 
-The platform will prioritize:
+The platform is currently a local development application. API authentication, autonomous AI investigation, event processing and production deployment have not yet been implemented.
 
-- Read-only investigation by default.
-- Least privilege access.
-- Validated and registered tool execution.
-- Human approval for sensitive changes.
-- Secure handling of credentials.
-- Evidence-based recommendations.
-- Auditability and operational traceability.
-
-## Current Status
-
-The project is in its initial development stage.
-
-The backend foundation, environment configuration, health endpoint and automated tests have been implemented.
-
-Five automated backend tests currently pass.
-
-AI agents, infrastructure integrations and automated remediation are planned for subsequent development phases.
+The application should remain accessible only through the local development environment until appropriate security controls are introduced.
 
 ## Author
 
-Komolafe Temitope Olumide
+**Temitope Komolafe**
+
+Enterprise Support, Cloud Infrastructure and AI Engineering.
 
 - GitHub: https://github.com/komolafetemitope14
 - Portfolio: https://komolafetemitope14.github.io/portfolio
-
-This project demonstrates practical engineering across enterprise operations, applied AI, infrastructure automation and Forward Deployed Engineering.

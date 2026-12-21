@@ -3,8 +3,11 @@ name = "autonomous-ai-enterprise-operations"
 version = "0.1.0"
 requires-python = ">=3.12"
 dependencies = [
+    "alembic>=1,<2",
     "fastapi>=0.168.3",
+    "psycopg[binary]>=3,<4",
     "pydantic-settings>=2.16.4",
+    "sqlalchemy>=2.0,<3",
     "uvicorn[standard]>=0.58.0",
 ]
 
