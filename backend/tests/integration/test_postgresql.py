@@ -6,23 +6,38 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime
 from queue import Queue
 from time import monotonic, sleep
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 import pytest
+from alembic.config import Config
+from alembic.script import ScriptDirectory
 from fastapi.testclient import TestClient
-from sqlalchemy import text
+from sqlalchemy import inspect, select, text
 from sqlalchemy.exc import IntegrityError
 
 from backend.app.core.config import Settings
 from backend.app.core.database import Database
 from backend.app.main import create_app
-from backend.app.models import IncidentStatus
+from backend.app.messaging.dispatcher import OutboxDispatcher
+from backend.app.messaging.processor import (
+    ProcessingOutcome,
+    TransactionalEventProcessor,
+)
+from backend.app.models import (
+    Incident,
+    IncidentStatus,
+    InvestigationJob,
+    InvestigationStatus,
+    OutboxEvent,
+    ProcessedEvent,
+)
 from backend.app.repositories.incident import IncidentRepository
 from backend.app.schemas.incident import IncidentCreate
 from backend.app.services.incident import (
     IncidentService,
     InvalidIncidentTransitionError,
 )
+from backend.app.services.investigation import queue_investigation
 
 pytestmark = pytest.mark.skipif(
     os.getenv("AO_RUN_POSTGRES_TESTS") != "1",
@@ -103,7 +118,7 @@ def incident_payload(
         "description": "Synthetic PostgreSQL integration test.",
         "severity": "critical",
         "affected_service": "payment-database",
-        "source": (f"postgres-test-{uuid4().hex}"),
+        "source": f"postgres-test-{uuid4().hex}",
     }
 
     payload.update(overrides)
@@ -130,19 +145,35 @@ def create_incident(
 def test_postgresql_migration(
     database: Database,
 ) -> None:
-    """Verify the migrated PostgreSQL schema."""
+    """Verify the database is at the latest migration revision."""
+
+    migration_config = Config("alembic.ini")
+
+    migration_scripts = ScriptDirectory.from_config(migration_config)
+
+    expected_revision = migration_scripts.get_current_head()
+
+    assert expected_revision is not None
 
     with database.session() as session:
         revision = session.execute(
             text("SELECT version_num FROM alembic_version")
         ).scalar_one()
 
-        table = session.execute(
-            text("SELECT to_regclass('public.incidents')")
-        ).scalar_one()
+    assert revision == expected_revision
 
-    assert revision == "0001"
-    assert table is not None
+    database_tables = set(inspect(database.engine).get_table_names(schema="public"))
+
+    expected_tables = {
+        "alembic_version",
+        "incidents",
+        "outbox_events",
+        "processed_events",
+        "consumer_failures",
+        "investigation_jobs",
+    }
+
+    assert expected_tables.issubset(database_tables)
 
 
 def test_postgresql_http_lifecycle(
@@ -318,6 +349,7 @@ def test_postgresql_concurrent_transition(
     worker_pid: Queue[int] = Queue()
 
     def competing_update() -> bool:
+
         with database.session() as session:
             session.execute(text("SET LOCAL statement_timeout = '15s'"))
 
@@ -386,3 +418,94 @@ def test_postgresql_concurrent_transition(
 
         assert final.status == IncidentStatus.RESOLVED
         assert final.resolved_at is not None
+
+
+def test_postgresql_transactional_outbox(
+    database: Database,
+    client: TestClient,
+) -> None:
+    """Verify incident and outbox persistence."""
+
+    response = create_incident(
+        client,
+        title="Transactional outbox integration test",
+    )
+
+    incident_id = UUID(response["id"])
+
+    with database.session() as session:
+        incident = session.get(
+            Incident,
+            incident_id,
+        )
+
+        record = session.scalars(
+            select(OutboxEvent).where(OutboxEvent.incident_id == incident_id)
+        ).one()
+
+        assert incident is not None
+
+        assert record.incident_id == incident_id
+
+        assert record.event_type == "incident.created"
+
+        assert record.published_at is None
+
+        assert record.attempt_count == 0
+
+
+def test_postgresql_transactional_investigation(
+    database: Database,
+    client: TestClient,
+) -> None:
+    """Verify persistent and idempotent investigation processing."""
+
+    response = create_incident(
+        client,
+        title="Investigation integration test",
+    )
+
+    incident_id = UUID(response["id"])
+
+    with database.session() as session:
+        record = session.scalars(
+            select(OutboxEvent).where(OutboxEvent.incident_id == incident_id)
+        ).one()
+
+        event = OutboxDispatcher.restore_event(record)
+
+    processor = TransactionalEventProcessor(
+        database,
+        queue_investigation,
+    )
+
+    assert processor.process(event) == ProcessingOutcome.PROCESSED
+
+    assert processor.process(event) == ProcessingOutcome.DUPLICATE
+
+    with database.session() as session:
+        job = session.scalars(
+            select(InvestigationJob).where(InvestigationJob.incident_id == incident_id)
+        ).one()
+
+        receipt = session.get(
+            ProcessedEvent,
+            event.event_id,
+        )
+
+        incident = session.get(
+            Incident,
+            incident_id,
+        )
+
+        assert job.status == InvestigationStatus.PENDING
+
+        assert job.source_event_id == event.event_id
+
+        assert receipt is not None
+
+        assert receipt.incident_id == incident_id
+
+        assert incident is not None
+
+        assert incident.status == IncidentStatus.OPEN

@@ -13,6 +13,12 @@ from backend.app.models import (
 from backend.app.repositories.incident import (
     IncidentRepository,
 )
+from backend.app.repositories.outbox import (
+    OutboxRepository,
+)
+from backend.app.schemas.events import (
+    create_incident_created_event,
+)
 from backend.app.schemas.incident import (
     IncidentCreate,
     IncidentListResponse,
@@ -53,15 +59,21 @@ ALLOWED_TRANSITIONS = {
 class IncidentService:
     """Manage incident operations and lifecycle rules."""
 
-    def __init__(self, session: Session) -> None:
+    def __init__(
+        self,
+        session: Session,
+    ) -> None:
         self.session = session
+
         self.repository = IncidentRepository(session)
+
+        self.outbox = OutboxRepository(session)
 
     def create(
         self,
         data: IncidentCreate,
     ) -> IncidentResponse:
-        """Create a new incident."""
+        """Create an incident and its outbox event atomically."""
 
         incident = Incident(
             title=data.title,
@@ -76,6 +88,10 @@ class IncidentService:
             incident = self.repository.save(incident)
 
             response = IncidentResponse.model_validate(incident)
+
+            event = create_incident_created_event(incident.id)
+
+            self.outbox.enqueue(event)
 
             self.session.commit()
 
