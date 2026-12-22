@@ -24,5 +24,35 @@ services:
       retries: 5
       start_period: 10s
 
+  rabbitmq:
+    image: rabbitmq:4.4.2-management-alpine
+
+    hostname: rabbitmq
+
+    environment:
+      RABBITMQ_DEFAULT_USER: ${AO_RABBITMQ_USER:-ao_rabbit_admin}
+      RABBITMQ_DEFAULT_PASS: ${AO_RABBITMQ_PASSWORD:?RabbitMQ password is required}
+      RABBITMQ_DEFAULT_VHOST: ${AO_RABBITMQ_VHOST:-enterprise_operations}
+
+    ports:
+      - "127.0.0.1:${AO_RABBITMQ_PORT:-5672}:5672"
+      - "127.0.0.1:${AO_RABBITMQ_MANAGEMENT_PORT:-15672}:15672"
+
+    volumes:
+      - rabbitmq_data:/var/lib/rabbitmq
+      - ./infrastructure/rabbitmq/rabbitmq.conf:/etc/rabbitmq/conf.d/30-local.conf:ro
+
+    mem_limit: 1g
+
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - rabbitmq-diagnostics -q check_running && rabbitmq-diagnostics -q check_local_alarms
+      interval: 15s
+      timeout: 10s
+      retries: 6
+      start_period: 30s
+
 volumes:
   postgres_data:
+  rabbitmq_data:

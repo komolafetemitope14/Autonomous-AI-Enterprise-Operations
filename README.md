@@ -1,151 +1,133 @@
 # Autonomous AI Enterprise Operations
 
-An event-driven enterprise operations platform designed to detect incidents, investigate infrastructure problems, retrieve operational knowledge and coordinate AI-assisted incident resolution.
+An event driven AI operations platform designed to
+investigate enterprise infrastructure incidents, collect
+diagnostic evidence, identify potential root causes and
+support controlled incident remediation.
 
-The project combines software engineering, enterprise infrastructure, artificial intelligence and operational reliability.
-
-Developed by Temitope Komolafe.
+The project combines enterprise infrastructure engineering,
+software development, distributed systems and AI engineering.
 
 ## Project Objective
 
-Enterprise support teams often investigate incidents manually across monitoring systems, application logs, databases and technical documentation.
+Traditional enterprise incident management requires engineers
+to manually investigate alerts, inspect logs, identify root
+causes and recommend solutions.
 
-This platform aims to bring these capabilities together through automated incident management, intelligent investigation, evidence-based recommendations and controlled remediation.
+This project aims to automate parts of that process while
+maintaining traceability, reliability and human oversight.
 
-Human approval will be required for sensitive remediation operations.
-
-## Architecture
+## System Architecture
 
 ```mermaid
 flowchart TD
-    A[Monitoring and Enterprise Events] --> B[RabbitMQ Event Processing]
-    B --> C[FastAPI Backend]
-    U[User and Frontend] --> C
-    C --> D[Incident Management Service]
-    D --> E[SQLAlchemy Repository]
-    E --> F[(PostgreSQL)]
-    D --> G[AI Investigation Agents]
-    G --> H[Diagnostic Tools]
-    G --> I[RAG Knowledge Retrieval]
-    I --> J[(Vector Database)]
-    G --> K[Evidence and Recommendations]
-    K --> L[Human Approval]
-    L --> M[Controlled Remediation]
-    M --> D
+    A[Enterprise incident] --> B[FastAPI]
+    B --> C[(PostgreSQL)]
+    B --> D[Transactional outbox]
+    D --> E[Dispatcher]
+    E --> F[RabbitMQ]
+    F --> G[Consumer]
+    G --> H[Investigation job]
+    H -.-> I[Infrastructure diagnostic tools]
+    I -.-> J[Diagnostic evidence]
+    J -.-> K[AI investigation and RAG]
+    K -.-> L[Root cause recommendation]
+    L -.-> M[Human approval]
+    M -.-> N[Controlled remediation]
+    N -.-> O[Operations dashboard]
 ```
 
-This diagram represents the intended final architecture. Components are implemented progressively according to the development roadmap.
+Solid connections represent implemented workflows.
+Dashed connections represent planned capabilities.
+
+## Implemented Features
+
+### Backend Foundation
+
+- Python and FastAPI application.
+- Environment based configuration.
+- Health endpoint and API documentation.
+- Automated testing and code quality checks.
+
+### Incident Management
+
+- PostgreSQL database integration.
+- SQLAlchemy models and Alembic migrations.
+- Incident creation, retrieval and status management.
+- Input validation, filtering and pagination.
+- Persistent incident records and transaction management.
+
+### Event Driven Architecture
+
+- RabbitMQ messaging infrastructure.
+- Structured incident events.
+- Transactional outbox pattern.
+- Independent dispatcher and consumer workers.
+- Persistent retry handling.
+- Duplicate event protection.
+- Dead letter queues.
+- Automatic investigation job creation.
 
 ## Technology Stack
 
 | Technology | Purpose |
 |---|---|
-| Python | Backend development and automation |
-| FastAPI | REST API implementation |
-| Pydantic | Data validation and configuration |
-| PostgreSQL | Persistent incident storage |
-| SQLAlchemy | Database interaction and repository implementation |
-| Psycopg | PostgreSQL connectivity |
-| Alembic | Database schema migrations |
-| Docker Compose | Local infrastructure orchestration |
+| Python 3.12 | Backend development |
+| FastAPI | REST API |
+| Pydantic | Configuration and data validation |
+| PostgreSQL | Persistent data storage |
+| SQLAlchemy | Database interaction |
+| Alembic | Database migrations |
+| RabbitMQ | Asynchronous messaging |
+| Pika | RabbitMQ integration |
+| Docker Compose | Local infrastructure deployment |
+| uv | Python dependency management |
 | Pytest | Automated testing |
-| Ruff | Python formatting and code quality |
-| uv | Python environment and dependency management |
+| Ruff | Code quality and formatting |
+| Git and GitHub | Version control and collaboration |
 
-Planned integrations include RabbitMQ, diagnostic tools, large language models, Retrieval-Augmented Generation, LangGraph, Model Context Protocol, an operational frontend and observability systems.
+## Getting Started
 
-## Implemented Features
+### Clone the repository
 
-### Project Foundation
+```bash
+git clone https://github.com/komolafetemitope14/Autonomous-AI-Enterprise-Operations.git
 
-- Python 3.12 development environment.
-- FastAPI application factory.
-- Environment-based configuration.
-- Health endpoint.
-- Environment-specific API documentation.
-- Automated testing and code quality validation.
-
-### Incident Management
-
-- PostgreSQL database with persistent storage.
-- Alembic database migrations.
-- UUID-based incident identification.
-- Incident severity and lifecycle validation.
-- Repository and service architecture.
-- REST API endpoints.
-- Filtering and pagination.
-- Automatic resolution timestamps.
-- Transaction rollback and concurrent update protection.
-- Sanitized database error responses.
-
-## Incident Lifecycle
-
-```mermaid
-flowchart LR
-    A[Open] --> B[Acknowledged]
-    B --> C[Investigating]
-    C --> D[Mitigated]
-    C --> E[Resolved]
-    D --> E
-    D --> C
-    E --> F[Closed]
+cd Autonomous-AI-Enterprise-Operations
 ```
 
-Incident status transitions are validated through the business logic layer. Invalid transitions are rejected.
-
-Repeating the current status does not unnecessarily modify the incident.
-
-## API Endpoints
-
-| Method | Endpoint | Purpose |
-|---|---|---|
-| GET | `/health` | Application liveness |
-| POST | `/api/v1/incidents` | Create an incident |
-| GET | `/api/v1/incidents` | List and filter incidents |
-| GET | `/api/v1/incidents/{id}` | Retrieve an incident |
-| PATCH | `/api/v1/incidents/{id}/status` | Update incident status |
-
-See the [Incident Management Guide](docs/incident-management.md) for API examples and database testing instructions.
-
-## Running Locally
-
-### Requirements
-
-- Python 3.12
-- uv
-- Docker
-- Docker Compose
-- Git
+The current development implementation is available
+through the development branch and feature branches
+until the final release is merged into main.
 
 ### Install dependencies
 
 ```bash
+uv python install 3.12
+
 uv sync --locked
 ```
 
 ### Configure the environment
 
-For a new installation:
+For a new installation, copy the environment template:
 
 ```bash
-cp .env.example .env
+test -e .env || cp .env.example .env
+
 chmod 600 .env
+
 vi .env
 ```
 
-Configure the database password and other settings using the environment variable names in `.env.example`.
+Configure the database and RabbitMQ credentials before
+starting the infrastructure. Never commit the .env file.
 
-Do not overwrite an existing `.env` file or commit credentials.
-
-### Start PostgreSQL
-
-```bash
-docker compose up -d --wait postgres
-```
-
-### Apply database migrations
+### Start infrastructure
 
 ```bash
+docker compose up -d --wait postgres rabbitmq
+
 uv run --locked alembic upgrade head
 ```
 
@@ -157,65 +139,83 @@ uv run --locked uvicorn backend.app.main:app \
     --port 8010
 ```
 
-- Health: http://127.0.0.1:8010/health
-- Swagger API documentation: http://127.0.0.1:8010/docs
-- ReDoc: http://127.0.0.1:8010/redoc
+### Start the event workers
+
+Dispatcher:
+
+```bash
+uv run --locked python -m backend.app.messaging.worker dispatcher
+```
+
+Consumer, in a separate terminal:
+
+```bash
+uv run --locked python -m backend.app.messaging.worker consumer
+```
+
+## Local Services
+
+| Service | Address |
+|---|---|
+| FastAPI | http://127.0.0.1:8010 |
+| Swagger documentation | http://127.0.0.1:8010/docs |
+| Health endpoint | http://127.0.0.1:8010/health |
+| Incident API | http://127.0.0.1:8010/api/v1/incidents |
+| PostgreSQL | 127.0.0.1:55432 |
+| RabbitMQ | 127.0.0.1:5672 |
+| RabbitMQ management | http://127.0.0.1:15672 |
 
 ## Testing
 
-Run the standard automated tests:
-
 ```bash
-uv run --locked python -m pytest backend/tests -v
+uv run --locked ruff check backend
+
+AO_RUN_POSTGRES_TESTS=0 AO_RUN_EVENT_TESTS=0 \
+    uv run --locked python -m pytest backend/tests -q
+
+./scripts/test-postgresql.sh
+
+./scripts/test-event-pipeline.sh
 ```
 
-Run the isolated PostgreSQL integration tests:
+### Current Validation Results
 
-```bash
-bash scripts/test-postgresql.sh
-```
-
-### Validation Results
-
-| Test category | Passed |
+| Test suite | Passed |
 |---|---:|
-| Application foundation | 5 |
-| Database configuration and sessions | 7 |
-| Incident database model | 5 |
-| Incident schemas | 19 |
-| Incident repository and service | 17 |
-| Incident REST API | 21 |
-| PostgreSQL integration | 6 |
-| Total | 80 |
-
-All 80 tests were successfully verified across standard and PostgreSQL integration test runs.
+| Standard automated tests | 208 |
+| PostgreSQL integration tests | 8 |
+| Event pipeline integration tests | 3 |
+| Total | 219 |
 
 ## Development Roadmap
 
-| Phase | Scope | Status |
-|---|---|---|
-| 1 | Project foundation | Completed |
-| 2 | Database and incident management | Implementation and testing completed |
-| 3 | RabbitMQ and event-driven architecture | Planned |
-| 4 | Infrastructure diagnostics and operational tools | Planned |
-| 5 | AI investigation and RAG | Planned |
-| 6 | LangGraph and MCP integration | Planned |
-| 7 | Human approval and controlled remediation | Planned |
-| 8 | Frontend operations workspace | Planned |
-| 9 | Security, evaluation and observability | Planned |
-| 10 | Container deployment, CI/CD and release | Planned |
+- [x] Phase 1: Project foundation
+- [x] Phase 2: Database and incident management
+- [x] Phase 3: Event driven architecture
+- [ ] Phase 4: Infrastructure diagnostics
+- [ ] Phase 5: AI and RAG integration
+- [ ] Phase 6: LangGraph and MCP integration
+- [ ] Phase 7: Human approval and automated remediation
+- [ ] Phase 8: Frontend operations dashboard
+- [ ] Phase 9: Security, evaluation and observability
+- [ ] Phase 10: Deployment and CI/CD
 
-## Current Limitations
+## Technical Documentation
 
-The platform is currently a local development application. API authentication, autonomous AI investigation, event processing and production deployment have not yet been implemented.
+- [Incident Management](docs/incident-management.md)
+- [Event Driven Architecture](docs/event-driven-architecture.md)
 
-The application should remain accessible only through the local development environment until appropriate security controls are introduced.
+## Project Status
+
+Active development.
+
+The incident management and event processing foundations
+have been implemented and tested locally. AI investigation,
+diagnostic execution and remediation are planned capabilities.
 
 ## Author
 
-**Temitope Komolafe**
+Komolafe Temitope Olumide
 
-Enterprise Support, Cloud Infrastructure and AI Engineering.
-
-- GitHub: https://github.com/komolafetemitope14
-- Portfolio: https://komolafetemitope14.github.io/portfolio
+- [GitHub](https://github.com/komolafetemitope14)
+- [Portfolio](https://komolafetemitope14.github.io/portfolio)
